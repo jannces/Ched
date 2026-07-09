@@ -58,6 +58,7 @@ void setup() {
 void loop() {
   wifi.maintain();
   feedback.wifi(wifi.isConnected());
+  handleSerialCommands();
 
   switch (state) {
     case State::AUTHENTICATING:    doAuthenticate(); break;
@@ -275,6 +276,38 @@ void doQueueSync() {
   if (confirmed > 0) {
     queue.drop(confirmed);
     oled.show("SYNCED", String(confirmed) + " record(s) uploaded");
+  }
+}
+
+// ---------------------------------------------------------------------
+// Maintenance commands over the Serial Monitor (115200 baud):
+//   enroll <slot>   capture a fingerprint into R307 slot <slot>
+//   status          print device state
+// After enrolling, record the teacher/device/slot mapping in the web app
+// (Fingerprints -> Enroll Fingerprint).
+void handleSerialCommands() {
+  if (!Serial.available()) return;
+  String line = Serial.readStringUntil('\n');
+  line.trim();
+  if (line.startsWith("enroll ")) {
+    int slot = line.substring(7).toInt();
+    if (slot < 1 || slot > 1000) {
+      Serial.println("[CMD] Usage: enroll <slot 1-1000>");
+      return;
+    }
+    oled.show("ENROLL", "Follow Serial Monitor");
+    bool ok = fingerprint.enroll((uint16_t) slot);
+    Serial.printf("[CMD] Enrollment %s (slot %d)\n", ok ? "OK" : "FAILED", slot);
+    oled.show(ok ? "ENROLLED" : "ENROLL FAIL", "Slot " + String(slot));
+    if (ok) logEvent("config", "Fingerprint enrolled in slot " + String(slot));
+    delay(1500);
+    oled.show("READY", "Scan fingerprint to open attendance");
+  } else if (line == "status") {
+    Serial.printf("[CMD] state=%d wifi=%s rssi=%d queue=%d session=%s\n",
+                  (int) state, wifi.isConnected() ? "up" : "down",
+                  wifi.rssi(), (int) queue.size(), sessionCode.c_str());
+  } else if (line.length() > 0) {
+    Serial.println("[CMD] Commands: enroll <slot> | status");
   }
 }
 

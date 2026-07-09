@@ -47,17 +47,25 @@ public:
     String payload;
     serializeJson(body, payload);
 
+    HTTPClient http;
+    http.setTimeout(HTTP_TIMEOUT_MS);
+    bool began;
+#if USE_TLS
+    // Production: HTTPS with certificate pinning.
     WiFiClientSecure client;
     if (strlen(SERVER_CA_CERT) > 10) {
       client.setCACert(SERVER_CA_CERT);       // pinned certificate
     } else {
       client.setInsecure();                   // bench testing only
     }
-
-    HTTPClient http;
-    http.setTimeout(HTTP_TIMEOUT_MS);
     String url = String("https://") + SERVER_HOST + ":" + SERVER_PORT + path;
-    if (!http.begin(client, url)) {
+    began = http.begin(client, url);
+#else
+    // Bench/development only: plain HTTP to the PHP dev server.
+    String url = String("http://") + SERVER_HOST + ":" + SERVER_PORT + path;
+    began = http.begin(url);
+#endif
+    if (!began) {
       res.message = "HTTP begin failed";
       return res;
     }

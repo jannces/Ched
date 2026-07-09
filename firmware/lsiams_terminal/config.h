@@ -14,6 +14,8 @@
 #define WIFI_SSID        "LSIAMS-NET"
 #define WIFI_PASSWORD    "change-this-wifi-password"
 #define SERVER_HOST      "192.168.1.10"     // static LAN IP of the server
+// Production: 443 + TLS. Bench testing against the PHP dev server:
+// set SERVER_PORT 8000 and USE_TLS false.
 #define SERVER_PORT      443
 #define USE_TLS          true
 // Self-signed deployments: paste the server certificate (PEM) here and the
