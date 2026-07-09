@@ -73,6 +73,42 @@ server and terminals.
 - Deny everything else inbound to the server; MySQL bound to 127.0.0.1.
 - WPA2/WPA3 WiFi with a strong passphrase for the terminal SSID.
 
+## Local development (no Apache/hardware needed)
+
+```bash
+cp .env.example .env
+# For plain-HTTP local dev set:  SESSION_SECURE_COOKIE=false  APP_URL=http://localhost:8000
+mysql -u root -p < database/migrations/001_create_schema.sql
+mysql -u root -p lsiams_db < database/seeders/002_seed_data.sql
+php -S 0.0.0.0:8000 -t public scripts/dev-router.php
+```
+
+Log in at http://localhost:8000 as `admin / ChangeMe!12345`.
+
+**Simulating a classroom terminal** (the seeded device `DEV-001` with API key
+`SAMPLE-DEV-KEY-0000000000000000` is registered to RM-101):
+
+```bash
+# The seeded schedule is Mon–Fri 08:00–09:00. To test at any time, insert a
+# schedule that covers "right now":
+mysql -u root -p lsiams_db -e "
+INSERT INTO schedules (teacher_id, subject_id, section_id, classroom_id,
+  day_of_week, start_time, end_time, attendance_window_minutes, late_threshold_minutes, status)
+VALUES (1, 1, 1, 1, WEEKDAY(NOW())+1, DATE_FORMAT(NOW(), '%H:%i:00'),
+  DATE_FORMAT(DATE_ADD(NOW(), INTERVAL 1 HOUR), '%H:%i:00'), 20, 20, 'active');"
+
+php scripts/simulate-device.php demo          # full flow: auth → fingerprint →
+                                              # taps → duplicate → unknown → sync → close
+# or step by step:
+php scripts/simulate-device.php auth
+php scripts/simulate-device.php open 1        # teacher fingerprint slot 1
+php scripts/simulate-device.php tap 04A7C1935D
+php scripts/simulate-device.php end
+```
+
+While the demo runs, keep the admin dashboard open — the live feed, counters,
+device status, unknown-RFID queue and notifications update in real time.
+
 ## Verification
 
 - Wireshark on the LAN: confirm only TLS to the server, no plaintext.
